@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snoopy Planner — Personal Daily &amp; Weekly Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="snoopy-theme">
+  <div class="planner-app" id="plannerApp">
+    <!-- =====================================================================
+         TOP NAVIGATION BAR (BRAND + SECTION TABS + UTILITIES)
+         ===================================================================== -->
+    <header class="top-nav" aria-label="Primary navigation">
+      <div class="top-nav__brand">
+        <span class="top-nav__logo-dot" aria-hidden="true">✦</span>
+        <span class="top-nav__title">Snoopy Planner</span>
+      </div>
+
+      <div class="top-nav__sticker" id="slotTopbarMascot" aria-hidden="true">
+        <img
+          src="stickers/snoopy-topbar-anim.gif"
+          alt=""
+          class="top-nav__sticker-img sticker-slot-target"
+          data-sticker-slot="topbar-mascot"
+        />
+      </div>
+
+      <nav class="section-tabs" role="tablist" aria-label="Planner views">
+        <button
+          class="section-tab is-active"
+          id="tabDaily"
+          data-section="daily"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="viewDaily"
+        >
+          Daily
+        </button>
+        <button
+          class="section-tab"
+          id="tabCalendar"
+          data-section="calendar"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="viewCalendar"
+        >
+          Calendar
+        </button>
+        <button
+          class="section-tab"
+          id="tabCharts"
+          data-section="charts"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="viewCharts"
+        >
+          Charts
+        </button>
+        <button
+          class="section-tab"
+          id="tabProfile"
+          data-section="profile"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="viewProfile"
+        >
+          Profile
+        </button>
+        <button
+          class="section-tab"
+          id="tabShop"
+          data-section="shop"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="viewShop"
+        >
+          Shop
+        </button>
+      </nav>
+
+      <div class="top-nav__utilities">
+        <button
+          class="icon-btn"
+          id="dirToggleBtn"
+          type="button"
+          aria-label="Toggle text direction"
+          title="Switch LTR / RTL"
+        >
+          <span>RTL</span>
+        </button>
+        <button
+          class="btn btn--primary"
+          id="openTaskModalBtn"
+          type="button"
+        >
+          + Add Item
+        </button>
+      </div>
+    </header>
+
+    <!-- =====================================================================
+         VIEW 1: DAILY PLANNER DASHBOARD
+         ===================================================================== -->
+    <main class="view-panel" id="viewDaily" role="tabpanel" aria-labelledby="tabDaily">
+      <!-- Day Header & Daily Progress Summary -->
+      <section class="day-header" aria-label="Selected day summary">
+        <!-- Top-Right Corner Stars Sticker / GIF Slot -->
+        <div class="day-header__corner-sticker" id="slotHeaderCorner" aria-hidden="true">
+          <img
+            src="stickers/snoopy-stars-corner.gif"
+            alt=""
+            class="day-header__corner-sticker-img sticker-slot-target"
+            data-sticker-slot="header-corner"
+          />
+        </div>
+
+        <div class="day-header__info">
+          <div class="day-header__eyebrow">
+            <span id="dailyDateLabel">December 14, 2026</span>
+            <span>•</span>
+            <span id="dailyWeekLabel">Week 51</span>
+          </div>
+          <h1 class="day-header__title" id="dailyDayName">Monday</h1>
+          <p class="day-header__focus" id="dailyHabitsNotice">
+            You have 0 daily habits to do today — only for this day.
+          </p>
+          <div class="day-header__actions">
+            <button class="btn btn--secondary" id="prevDayBtn" type="button">Previous Day</button>
+            <button class="btn btn--secondary" id="jumpTodayBtn" type="button">Today</button>
+            <button class="btn btn--secondary" id="nextDayBtn" type="button">Next Day</button>
+            <button class="btn--primary btn" id="heroAddTaskBtn" type="button">+ New Item</button>
+          </div>
+        </div>
+
+        <!-- Center Sticker Slot Inside Day Header -->
+        <div class="day-header__sticker" id="slotHeaderCenter" aria-hidden="true">
+          <img
+            src="stickers/snoopy-header-center.png"
+            alt=""
+            class="day-header__sticker-img snoopy-sticker-slot sticker-slot-target"
+            data-sticker-slot="header-center"
+          />
+        </div>
+
+        <div class="day-header__metrics">
+          <div class="day-metric__top">
+            <span class="day-metric__value tabular-nums" id="overallPercent">0%</span>
+            <span class="day-metric__label">Daily completion</span>
+          </div>
+          <div
+            class="progress-track"
+            role="progressbar"
+            aria-label="Overall daily completion"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div class="progress-fill" id="overallProgressFill"></div>
+          </div>
+          <div class="day-metric__stats">
+            <div class="stat-pill">
+              <span class="stat-pill__num tabular-nums" id="completedCount">0</span>
+              <span class="stat-pill__label">Completed</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-pill__num tabular-nums" id="activeHabitsCount">0</span>
+              <span class="stat-pill__label">Today's Habits</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-pill__num tabular-nums" id="remainingCount">0</span>
+              <span class="stat-pill__label">Remaining</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Weekly Strip with Progress Rings -->
+      <section class="week-section" aria-label="Weekly overview">
+        <button
+          class="icon-btn"
+          id="prevWeekBtn"
+          type="button"
+          aria-label="Previous week"
+          title="Previous week"
+        >
+          ‹
+        </button>
+        <div class="week-strip" id="weekStrip" role="list" aria-label="Days of the week"></div>
+        <button
+          class="icon-btn"
+          id="nextWeekBtn"
+          type="button"
+          aria-label="Next week"
+          title="Next week"
+        >
+          ›
+        </button>
+      </section>
+
+      <!-- Category Filter Tabs & Category Management -->
+      <section class="categories-toolbar" aria-label="Category filters">
+        <div class="category-tabs" id="categoryTabs" role="tablist" aria-label="Filter by category"></div>
+        <button class="btn btn--secondary" id="openCategoryModalBtn" type="button">+ Add Category</button>
+      </section>
+
+      <!-- Main Category Cards Grid -->
+      <section class="categories-grid" id="categoriesGrid" aria-label="Categories"></section>
+
+      <!-- Empty State When No Categories Exist -->
+      <section class="empty-state" id="categoriesEmptyState" hidden>
+        <h2 class="empty-state__title">No categories yet</h2>
+        <p class="empty-state__desc">Create a category to organize your recurring habits and daily items.</p>
+        <button class="btn btn--primary" id="emptyAddCategoryBtn" type="button">+ Add Category</button>
+      </section>
+
+      <!-- Lower Section: Schedule Slots, Habit Tracker & Reminders -->
+      <section class="lower-grid" aria-label="Schedule, habits, and reminders">
+        <!-- Schedule Time Slots -->
+        <article class="panel-card">
+          <div class="panel-card__header">
+            <h2 class="panel-card__title">Schedule</h2>
+            <div class="calendar-detail__quick-actions">
+              <span class="panel-card__subtitle" id="scheduleCountLabel">0 time blocks</span>
+              <button class="btn btn--secondary" id="openScheduleModalBtn" type="button">+ Schedule Habit</button>
+            </div>
+          </div>
+          <div class="schedule-list" id="scheduleList"></div>
+        </article>
+
+        <!-- Daily Habits Checklist -->
+        <article class="panel-card">
+          <div class="panel-card__header">
+            <h2 class="panel-card__title">Habits</h2>
+            <span class="panel-card__subtitle" id="habitSummaryLabel">0 of 0 done</span>
+          </div>
+          <ul class="habit-list" id="dailyHabitList"></ul>
+        </article>
+
+        <!-- Upcoming Reminders -->
+        <article class="panel-card">
+          <div class="panel-card__header">
+            <h2 class="panel-card__title">Reminders</h2>
+            <div class="calendar-detail__quick-actions">
+              <span class="panel-card__subtitle" id="reminderDateLabel">This week</span>
+              <button class="btn btn--secondary" id="openReminderModalBtn" type="button">+ Reminder</button>
+            </div>
+          </div>
+          <ul class="reminder-list" id="reminderList"></ul>
+        </article>
+      </section>
+    </main>
+
+    <!-- =====================================================================
+         VIEW 2: CALENDAR VIEW
+         ===================================================================== -->
+    <section class="view-panel" id="viewCalendar" role="tabpanel" aria-labelledby="tabCalendar" hidden>
+      <div class="calendar-layout">
+        <article class="panel-card">
+          <div class="calendar-toolbar">
+            <div class="calendar-toolbar__title-group">
+              <h1 class="calendar-month-title" id="calendarMonthTitle">December 2026</h1>
+              <span class="calendar-month-subtitle">Click any day to inspect tasks, reminders, and habits</span>
+            </div>
+
+            <!-- Calendar Header Sticker Slot -->
+            <div class="sticker-slot-box sticker-slot-box--calendar-top" id="slotCalendarTop" aria-hidden="true">
+              <img
+                src=""
+                alt=""
+                class="sticker-slot-box__img sticker-slot-target"
+                data-sticker-slot="calendar-top"
+              />
+            </div>
+
+            <div class="calendar-toolbar__controls">
+              <button class="icon-btn" id="prevMonthBtn" type="button" aria-label="Previous month">‹</button>
+              <button class="btn btn--secondary" id="thisMonthBtn" type="button">Today</button>
+              <button class="icon-btn" id="nextMonthBtn" type="button" aria-label="Next month">›</button>
+            </div>
+          </div>
+
+          <div class="calendar-weekdays" aria-hidden="true">
+            <div class="calendar-weekday">Mon</div>
+            <div class="calendar-weekday">Tue</div>
+            <div class="calendar-weekday">Wed</div>
+            <div class="calendar-weekday">Thu</div>
+            <div class="calendar-weekday">Fri</div>
+            <div class="calendar-weekday">Sat</div>
+            <div class="calendar-weekday">Sun</div>
+          </div>
+
+          <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="Monthly calendar"></div>
+        </article>
+
+        <aside class="panel-card" aria-label="Selected date details">
+          <div class="calendar-detail__top-row">
+            <div class="panel-card__header">
+              <div>
+                <span class="calendar-detail__eyebrow">Selected Date</span>
+                <h2 class="panel-card__title" id="selectedDateHeading">Tue, Dec 15, 2026</h2>
+              </div>
+            </div>
+
+            <!-- Calendar Detail Sticker Slot -->
+            <div class="sticker-slot-box sticker-slot-box--calendar-side" id="slotCalendarSide" aria-hidden="true">
+              <img
+                src=""
+                alt=""
+                class="sticker-slot-box__img sticker-slot-target"
+                data-sticker-slot="calendar-side"
+              />
+            </div>
+          </div>
+
+          <div class="calendar-detail__quick-actions">
+            <button class="btn btn--primary" id="calAddTaskBtn" type="button">+ Add Task</button>
+            <button class="btn btn--secondary" id="calAddReminderBtn" type="button">+ Add Reminder</button>
+            <button class="btn btn--secondary" id="openDateInDailyBtn" type="button">Open in Daily</button>
+          </div>
+
+          <div class="calendar-detail__section">
+            <h3 class="calendar-detail__subheading">Tasks</h3>
+            <ul class="calendar-detail__list" id="calDateItemsList"></ul>
+          </div>
+
+          <div class="calendar-detail__section">
+            <h3 class="calendar-detail__subheading">Reminders</h3>
+            <ul class="calendar-detail__list" id="calDateRemindersList"></ul>
+          </div>
+
+          <div class="calendar-detail__section">
+            <h3 class="calendar-detail__subheading">Habits</h3>
+            <ul class="calendar-detail__list" id="calDateHabitsList"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 3: HABIT CHARTS VIEW
+         ===================================================================== -->
+    <section class="view-panel" id="viewCharts" role="tabpanel" aria-labelledby="tabCharts" hidden>
+      <div class="panel-card">
+        <div class="charts-toolbar charts-toolbar--with-slot">
+          <div>
+            <h1 class="charts-title">Habit Progress</h1>
+            <p class="charts-subtitle">Completion trends and streaks over your chosen window</p>
+          </div>
+
+          <!-- Charts Header Sticker Slot -->
+          <div class="sticker-slot-box sticker-slot-box--charts-header" id="slotChartsHeader" aria-hidden="true">
+            <img
+              src=""
+              alt=""
+              class="sticker-slot-box__img sticker-slot-target"
+              data-sticker-slot="charts-header"
+            />
+          </div>
+
+          <div class="charts-toolbar__actions">
+            <select class="select charts-sort-select" id="habitChartSelect" aria-label="Select habit">
+              <option value="all">All ongoing habits</option>
+            </select>
+
+            <div class="range-switcher" role="group" aria-label="Time range">
+              <button class="range-btn" data-range="7" type="button" aria-pressed="false">7D</button>
+              <button class="range-btn is-active" data-range="14" type="button" aria-pressed="true">14D</button>
+              <button class="range-btn" data-range="30" type="button" aria-pressed="false">30D</button>
+              <button class="range-btn" data-range="90" type="button" aria-pressed="false">90D</button>
+            </div>
+
+            <select class="select charts-sort-select" id="habitSortSelect" aria-label="Sort habits">
+              <option value="default">Default order</option>
+              <option value="streak">Highest streak</option>
+              <option value="rate">Highest consistency</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="charts-list" id="habitChartsContainer"></div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 4: FANTASY SNOOPY PROFILE & REWARD COLLECTION TAB
+         ===================================================================== -->
+    <section class="view-panel" id="viewProfile" role="tabpanel" aria-labelledby="tabProfile" hidden>
+      <!-- Snoopy Travel License Card Image Inside Striped Card -->
+      <article class="panel-card profile-license-card" aria-label="Snoopy membership license card">
+        <div class="profile-license__image-wrap">
+          <img
+            src="stickers/snoopy-travel-license.png"
+            alt="Snoopy Permanent License of Travel"
+            class="profile-license__image"
+          />
+        </div>
+      </article>
+
+      <!-- Daily Reward Banknotes ("Snoopy Bills") Collection -->
+      <article class="panel-card" aria-label="Daily reward bills wallet">
+        <div class="panel-card__header">
+          <div>
+            <h2 class="panel-card__title">Daily Reward Bills</h2>
+            <p class="calendar-month-subtitle">
+              Earn bills after finished days based on your daily completion
+            </p>
+          </div>
+          <span class="category-card__badge tabular-nums" id="totalBillsBadge">0 Bills</span>
+        </div>
+
+        <div class="bills-grid" id="billsCollectionGrid"></div>
+      </article>
+
+      <!-- Fixed Profile Vinyl GIF Widget -->
+      <article class="profile-vinyl-card" aria-label="Vinyl player GIF">
+        <button
+          type="button"
+          class="profile-vinyl-frame"
+          id="profileVinylBtn"
+          aria-label="Play vinyl sound"
+          title="Click to play sound"
+        >
+          <img
+            src="stickers/profile-vinyl-player.gif"
+            alt="Vintage vinyl player GIF"
+            class="profile-vinyl-frame__img"
+            id="profileVinylGif"
+          />
+        </button>
+      </article>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 5: SNOOPY GACHA EGG SHOP, SLOT CUSTOMIZER & ARCHIVE TAB
+         ===================================================================== -->
+    <section class="view-panel" id="viewShop" role="tabpanel" aria-labelledby="tabShop" hidden>
+      <!-- Gacha Eggs Storefront -->
+      <article class="panel-card" aria-label="Snoopy surprise eggs shop">
+        <div class="panel-card__header shop-header">
+          <div>
+            <h1 class="charts-title">Snoopy Surprise Eggs</h1>
+            <p class="charts-subtitle">
+              Spend your earned bills on surprise eggs to hatch stickers and animated GIFs
+            </p>
+          </div>
+          <div class="shop-balance-box">
+            <span class="shop-balance-box__label">Available Bills</span>
+            <span class="category-card__badge tabular-nums" id="shopAvailableBillsBadge">0 Bills</span>
+          </div>
+        </div>
+
+        <div class="gacha-eggs-grid" id="gachaEggsGrid"></div>
+      </article>
+
+      <!-- Sticker Slots & Scale Controls -->
+      <article class="panel-card" aria-label="Sticker slots and size controls">
+        <div class="panel-card__header">
+          <div>
+            <h2 class="panel-card__title">Sticker Slots &amp; Size</h2>
+            <p class="calendar-month-subtitle">
+              Select a slot, pick an item from your archive below, and adjust its size
+            </p>
+          </div>
+        </div>
+
+        <div class="sticker-slots-grid" id="stickerSlotsGrid"></div>
+      </article>
+
+      <!-- Unlocked Stickers & GIFs Archive -->
+      <article class="panel-card" aria-label="Unlocked stickers and GIFs archive">
+        <div class="panel-card__header">
+          <div>
+            <h2 class="panel-card__title">My Sticker &amp; GIF Archive</h2>
+            <p class="calendar-month-subtitle">
+              Items hatched from your surprise eggs — assign any of them to a slot
+            </p>
+          </div>
+          <span class="habit-streak tabular-nums" id="shopArchiveCountBadge">0 Items</span>
+        </div>
+
+        <div class="shop-archive-grid" id="shopArchiveGrid"></div>
+      </article>
+    </section>
+
+    <!-- =====================================================================
+         100% DAILY COMPLETION CENTER CELEBRATION OVERLAY
+         ===================================================================== -->
+    <div
+      class="completion-celebration"
+      id="completionCelebration"
+      aria-hidden="true"
+    >
+      <img
+        src="stickers/snoopy-100-celebration.gif"
+        alt=""
+        class="completion-celebration__img"
+        id="completionCelebrationImg"
+      />
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: SURPRISE EGG HATCH REVEAL
+       ===================================================================== -->
+  <div class="modal-backdrop" id="eggOpenModal" hidden>
+    <div class="modal-dialog egg-reveal-dialog" role="dialog" aria-modal="true" aria-labelledby="eggRevealTitle">
+      <div class="panel-card__header">
+        <h2 class="panel-card__title" id="eggRevealTitle">Surprise Egg Hatched!</h2>
+        <button class="icon-btn" id="closeEggModalBtn" type="button" aria-label="Close egg modal">×</button>
+      </div>
+
+      <div class="egg-reveal__body" id="eggRevealBody"></div>
+
+      <div class="modal-dialog__footer">
+        <button class="btn btn--primary" id="confirmEggModalBtn" type="button">Awesome!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: ADD / EDIT ITEM (HABIT OR DAY-ONLY TASK)
+       ===================================================================== -->
+  <div class="modal-backdrop" id="taskModal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="panel-card__header">
+        <h2 class="panel-card__title" id="modalTitle">Add Item</h2>
+        <button class="icon-btn" id="closeTaskModalBtn" type="button" aria-label="Close modal">×</button>
+      </div>
+
+      <form id="taskForm" class="view-panel" style="gap: var(--space-4);">
+        <div class="field">
+          <label class="field__label" for="taskTitleInput">Title</label>
+          <input class="input" id="taskTitleInput" type="text" required placeholder="e.g. Read 15 pages" />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="taskScopeSelect">Type</label>
+          <select class="select" id="taskScopeSelect">
+            <option value="habit">Recurring Habit</option>
+            <option value="day-only">This Day Only (Task)</option>
+          </select>
+        </div>
+
+        <div class="field" id="taskTrackingTypeField">
+          <label class="field__label" for="taskTrackingTypeSelect">Tracking Style</label>
+          <select class="select" id="taskTrackingTypeSelect">
+            <option value="binary">Yes / No (Checkmark)</option>
+            <option value="numeric">Numeric Counter (- / +)</option>
+          </select>
+        </div>
+
+        <div class="field" id="taskTargetField" hidden>
+          <label class="field__label" for="taskTargetInput">Target Value</label>
+          <input class="input" id="taskTargetInput" type="number" min="1" value="10" />
+        </div>
+
+        <div class="field" id="taskUnitField" hidden>
+          <label class="field__label" for="taskUnitInput">Unit</label>
+          <input class="input" id="taskUnitInput" type="text" placeholder="e.g. pages, glasses, min" />
+        </div>
+
+        <div class="field" id="taskCategoryField">
+          <label class="field__label" for="taskCategorySelect">Category (Habits)</label>
+          <select class="select" id="taskCategorySelect"></select>
+        </div>
+
+        <div class="field" id="habitDaysField" aria-label="Days of week for habit">
+          <div class="habit-days-header">
+            <span class="field__label">Days of Week</span>
+            <span class="field__hint" id="habitDaysHint">All days if none selected</span>
+          </div>
+          <div class="day-selector-group" id="habitDaysGroup" role="group" aria-label="Select days of week">
+            <button class="day-pill-btn" type="button" data-day="6" aria-pressed="false">Sat</button>
+            <button class="day-pill-btn" type="button" data-day="0" aria-pressed="false">Sun</button>
+            <button class="day-pill-btn" type="button" data-day="1" aria-pressed="false">Mon</button>
+            <button class="day-pill-btn" type="button" data-day="2" aria-pressed="false">Tue</button>
+            <button class="day-pill-btn" type="button" data-day="3" aria-pressed="false">Wed</button>
+            <button class="day-pill-btn" type="button" data-day="4" aria-pressed="false">Thu</button>
+            <button class="day-pill-btn" type="button" data-day="5" aria-pressed="false">Fri</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="taskDateInput">Date</label>
+          <input class="input" id="taskDateInput" type="date" required />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="taskNotesInput">Notes / Meta</label>
+          <input class="input" id="taskNotesInput" type="text" placeholder="Optional details" />
+        </div>
+
+        <div class="modal-dialog__footer">
+          <button class="btn btn--secondary" id="cancelTaskBtn" type="button">Cancel</button>
+          <button class="btn btn--primary" type="submit">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: ADD RECURRING HABIT (BINARY OR NUMERIC)
+       ===================================================================== -->
+  <div class="modal-backdrop" id="habitModal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="habitModalTitle">
+      <div class="panel-card__header">
+        <h2 class="panel-card__title" id="habitModalTitle">Add Habit</h2>
+        <button class="icon-btn" id="closeHabitModalBtn" type="button" aria-label="Close habit modal">×</button>
+      </div>
+
+      <form id="habitForm" class="view-panel" style="gap: var(--space-4);">
+        <div class="field">
+          <label class="field__label" for="habitNameInput">Habit Name</label>
+          <input class="input" id="habitNameInput" type="text" required placeholder="e.g. Evening stretch" />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="habitTypeSelect">Tracking Type</label>
+          <select class="select" id="habitTypeSelect">
+            <option value="binary">Yes / No (Checkmark)</option>
+            <option value="numeric">Numeric Target</option>
+          </select>
+        </div>
+
+        <div class="field" id="habitTargetField" hidden>
+          <label class="field__label" for="habitTargetInput">Daily Target</label>
+          <input class="input" id="habitTargetInput" type="number" min="1" value="10" />
+        </div>
+
+        <div class="field" id="habitUnitField" hidden>
+          <label class="field__label" for="habitUnitInput">Unit</label>
+          <input class="input" id="habitUnitInput" type="text" placeholder="e.g. pages, glasses, min" />
+        </div>
+
+        <div class="modal-dialog__footer">
+          <button class="btn btn--secondary" id="cancelHabitBtn" type="button">Cancel</button>
+          <button class="btn btn--primary" type="submit">Add Habit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: ADD CATEGORY
+       ===================================================================== -->
+  <div class="modal-backdrop" id="categoryModal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+      <div class="panel-card__header">
+        <h2 class="panel-card__title" id="categoryModalTitle">Add Category</h2>
+        <button class="icon-btn" id="closeCategoryModalBtn" type="button" aria-label="Close category modal">×</button>
+      </div>
+
+      <form id="categoryForm" class="view-panel" style="gap: var(--space-4);">
+        <div class="field">
+          <label class="field__label" for="categoryNameInput">Category Name</label>
+          <input class="input" id="categoryNameInput" type="text" required placeholder="e.g. Study & Reading" />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="categoryAccentSelect">Accent Color</label>
+          <select class="select" id="categoryAccentSelect">
+            <option value="#1E2D42">Snoopy Ink (Default)</option>
+            <option value="#5E8EC4">Sky Blue</option>
+            <option value="#D9534F">Doghouse Red</option>
+            <option value="#2F6F4E">Calm Sage</option>
+          </select>
+        </div>
+
+        <div class="modal-dialog__footer">
+          <button class="btn btn--secondary" id="cancelCategoryBtn" type="button">Cancel</button>
+          <button class="btn btn--primary" type="submit">Create Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: ADD REMINDER
+       ===================================================================== -->
+  <div class="modal-backdrop" id="reminderModal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="reminderModalTitle">
+      <div class="panel-card__header">
+        <h2 class="panel-card__title" id="reminderModalTitle">Add Reminder</h2>
+        <button class="icon-btn" id="closeReminderModalBtn" type="button" aria-label="Close reminder modal">×</button>
+      </div>
+
+      <form id="reminderForm" class="view-panel" style="gap: var(--space-4);">
+        <div class="field">
+          <label class="field__label" for="reminderTitleInput">Reminder</label>
+          <input class="input" id="reminderTitleInput" type="text" required placeholder="e.g. Call dentist" />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="reminderDateInput">Date</label>
+          <input class="input" id="reminderDateInput" type="date" required />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="reminderTimeInput">Time Label</label>
+          <input class="input" id="reminderTimeInput" type="text" placeholder="e.g. 16:30 or Tomorrow" />
+        </div>
+
+        <div class="modal-dialog__footer">
+          <button class="btn btn--secondary" id="cancelReminderBtn" type="button">Cancel</button>
+          <button class="btn btn--primary" type="submit">Save Reminder</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: SCHEDULE HABIT TIME SLOT
+       ===================================================================== -->
+  <div class="modal-backdrop" id="scheduleModal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle">
+      <div class="panel-card__header">
+        <h2 class="panel-card__title" id="scheduleModalTitle">Schedule Habit</h2>
+        <button class="icon-btn" id="closeScheduleModalBtn" type="button" aria-label="Close schedule modal">×</button>
+      </div>
+
+      <form id="scheduleForm" class="view-panel" style="gap: var(--space-4);">
+        <div class="field">
+          <label class="field__label" for="scheduleHabitSelect">Habit</label>
+          <select class="select" id="scheduleHabitSelect"></select>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="scheduleStartInput">Start Time</label>
+          <input class="input" id="scheduleStartInput" type="time" value="08:00" required />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="scheduleEndInput">End Time</label>
+          <input class="input" id="scheduleEndInput" type="time" value="09:00" required />
+        </div>
+
+        <div class="modal-dialog__footer">
+          <button class="btn btn--secondary" id="cancelScheduleBtn" type="button">Cancel</button>
+          <button class="btn btn--primary" type="submit">Save Slot</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Floating Tooltip & Toast Region -->
+  <div class="chart-tooltip" id="chartTooltip" role="tooltip" hidden></div>
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
