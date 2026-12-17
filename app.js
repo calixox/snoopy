@@ -490,17 +490,21 @@
   }
 
   function startTopBarGifLoop() {
-    const imgEl = document.querySelector('.sticker-slot-target[data-sticker-slot="topbar-mascot"]');
-    if (!imgEl) return;
-
     let loopStep = 0;
 
     setInterval(() => {
       if (document.hidden) return;
-      const currentSrc = (imgEl.getAttribute("src") || "").split("?")[0];
-      if (!currentSrc || !currentSrc.toLowerCase().endsWith(".gif")) return;
       loopStep = (loopStep + 1) % 1000;
-      imgEl.setAttribute("src", `${currentSrc}?loop=${loopStep}`);
+
+      const gifTargets = document.querySelectorAll(
+        ".sticker-slot-target, .egg-reveal__img, .slot-manager-card__preview-img, .archive-item-card__img"
+      );
+      gifTargets.forEach((imgEl) => {
+        if (imgEl.closest("[hidden]")) return;
+        const currentSrc = (imgEl.getAttribute("src") || "").split("?")[0];
+        if (!currentSrc || !currentSrc.toLowerCase().endsWith(".gif")) return;
+        imgEl.setAttribute("src", `${currentSrc}?loop=${loopStep}`);
+      });
     }, TOPBAR_GIF_LOOP_INTERVAL_MS);
   }
 
