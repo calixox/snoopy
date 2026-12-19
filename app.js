@@ -46,6 +46,25 @@
     },
   ];
 
+  const REDEEM_CODES_CATALOG = [
+    {
+      code: "You lazy mother fucker",
+      bills: 5,
+      billSrc: "stickers/bill-snoopy.png",
+      title: "Secret Reward Unlocked!",
+      note: "Bonus Snoopy bills have been added to your wallet for the shop.",
+    },
+  ];
+
+  const HEATMAP_PASTEL_PALETTE = [
+    { color: "#82B3E0", border: "#6698C8" }, // Snoopy Sky Blue
+    { color: "#F5D77A", border: "#DFBE58" }, // Woodstock Pastel Yellow
+    { color: "#8EC5A5", border: "#70AA88" }, // Calm Pastel Sage
+    { color: "#EB9692", border: "#D47B76" }, // Soft Doghouse Coral
+    { color: "#B8A6DE", border: "#9C88C7" }, // Soft Pastel Lavender
+    { color: "#F2B88C", border: "#DA9D6E" }, // Warm Pastel Peach
+  ];
+
   const GACHA_EGGS_CATALOG = [
     {
       id: "egg-classic",
@@ -204,6 +223,10 @@
     });
   }
 
+  function formatShortMonth(iso) {
+    return parseIsoDate(iso).toLocaleDateString("en-US", { month: "short" });
+  }
+
   function getIsoWeekNumber(iso) {
     const dt = parseIsoDate(iso);
     const utc = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()));
@@ -257,6 +280,22 @@
     return Boolean(task.completed);
   }
 
+  function getTaskProgressFraction(task) {
+    if (task.type === "numeric") {
+      const target = Math.max(1, Number(task.target || 1));
+      const current = Math.max(0, Number(task.currentValue || 0));
+      return Math.min(1, current / target);
+    }
+    return task.completed ? 1 : 0;
+  }
+
+  function normalizeRedeemCode(rawCode) {
+    return String(rawCode || "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+  }
+
   /* ------------------------------------------------------------------------
      Initial Empty State & Profile Rewards / Shop Defaults
      ------------------------------------------------------------------------ */
@@ -279,6 +318,9 @@
   function buildDefaultProfile() {
     return {
       awardedDates: {},
+      redeemedCodes: [],
+      bonusBills: 0,
+      bonusBillGrants: [],
       spentBills: 0,
       unlockedItems: [],
       slotAssignments: buildDefaultSlotAssignments(),
@@ -299,6 +341,7 @@
       calendarSelectedDate: todayIso,
       categoryFilter: "all",
       chartRange: 14,
+      heatmapRange: 90,
       chartSort: "default",
       selectedChartHabit: "all",
       selectedShopSlot: STICKER_SLOTS[0].id,
@@ -381,6 +424,15 @@
         });
       }
 
+      const validBillIds = new Set(DAILY_BILLS_CATALOG.map((b) => b.id));
+      const redeemedCodes = Array.isArray(rawProf.redeemedCodes)
+        ? Array.from(new Set(rawProf.redeemedCodes.map((c) => normalizeRedeemCode(c)).filter(Boolean)))
+        : [];
+      const bonusBillGrants = Array.isArray(rawProf.bonusBillGrants)
+        ? rawProf.bonusBillGrants.filter((id) => validBillIds.has(id))
+        : [];
+      const bonusBills = Math.max(0, Number(rawProf.bonusBills || bonusBillGrants.length || 0));
+
       const mergedProfile = {
         ...fallback.profile,
         ...rawProf,
@@ -388,6 +440,9 @@
           rawProf.awardedDates && typeof rawProf.awardedDates === "object"
             ? rawProf.awardedDates
             : {},
+        redeemedCodes,
+        bonusBills,
+        bonusBillGrants,
         spentBills: Math.max(0, Number(rawProf.spentBills || 0)),
         unlockedItems,
         slotAssignments,
@@ -399,9 +454,15 @@
         ? parsed.selectedShopSlot
         : STICKER_SLOTS[0].id;
 
+      const validHeatmapRanges = new Set([30, 90, 180]);
+      const heatmapRange = validHeatmapRanges.has(Number(parsed.heatmapRange))
+        ? Number(parsed.heatmapRange)
+        : 90;
+
       return {
         ...fallback,
         ...parsed,
+        heatmapRange,
         selectedShopSlot,
         selectedDate: validSelected,
         weekAnchorDate:
@@ -490,21 +551,17 @@
   }
 
   function startTopBarGifLoop() {
+    const imgEl = document.querySelector('.sticker-slot-target[data-sticker-slot="topbar-mascot"]');
+    if (!imgEl) return;
+
     let loopStep = 0;
 
     setInterval(() => {
       if (document.hidden) return;
+      const currentSrc = (imgEl.getAttribute("src") || "").split("?")[0];
+      if (!currentSrc || !currentSrc.toLowerCase().endsWith(".gif")) return;
       loopStep = (loopStep + 1) % 1000;
-
-      const gifTargets = document.querySelectorAll(
-        ".sticker-slot-target, .egg-reveal__img, .slot-manager-card__preview-img, .archive-item-card__img"
-      );
-      gifTargets.forEach((imgEl) => {
-        if (imgEl.closest("[hidden]")) return;
-        const currentSrc = (imgEl.getAttribute("src") || "").split("?")[0];
-        if (!currentSrc || !currentSrc.toLowerCase().endsWith(".gif")) return;
-        imgEl.setAttribute("src", `${currentSrc}?loop=${loopStep}`);
-      });
+      imgEl.setAttribute("src", `${currentSrc}?loop=${loopStep}`);
     }, TOPBAR_GIF_LOOP_INTERVAL_MS);
   }
 
@@ -580,7 +637,7 @@
      URL Hash Sync for Active Tab
      ------------------------------------------------------------------------ */
   function readTabFromHash() {
-    const match = window.location.hash.match(/^#tab=(daily|calendar|charts|profile|shop)$/);
+    const match = window.location.hash.match(/^#tab=(daily|calendar|charts|heatmap|profile|shop)$/);
     return match ? match[1] : null;
   }
 
@@ -606,6 +663,7 @@
     daily: document.getElementById("viewDaily"),
     calendar: document.getElementById("viewCalendar"),
     charts: document.getElementById("viewCharts"),
+    heatmap: document.getElementById("viewHeatmap"),
     profile: document.getElementById("viewProfile"),
     shop: document.getElementById("viewShop"),
   };
@@ -642,15 +700,27 @@
   const calDateHabitsList = document.getElementById("calDateHabitsList");
 
   // Charts view elements
-  const rangeBtns = document.querySelectorAll(".range-btn");
+  const rangeBtns = document.querySelectorAll("#viewCharts .range-btn");
   const habitChartSelect = document.getElementById("habitChartSelect");
   const habitSortSelect = document.getElementById("habitSortSelect");
   const habitChartsContainer = document.getElementById("habitChartsContainer");
   const chartTooltip = document.getElementById("chartTooltip");
 
+  // Heatmap view elements
+  const heatmapRangeBtns = document.querySelectorAll(".heatmap-range-btn");
+  const habitHeatmapContainer = document.getElementById("habitHeatmapContainer");
+
   // Profile view elements
   const totalBillsBadge = document.getElementById("totalBillsBadge");
   const billsCollectionGrid = document.getElementById("billsCollectionGrid");
+  const redeemedCodesCountBadge = document.getElementById("redeemedCodesCountBadge");
+  const redeemCodeForm = document.getElementById("redeemCodeForm");
+  const redeemCodeInput = document.getElementById("redeemCodeInput");
+
+  // Redeem Reward Modal elements
+  const redeemRewardModal = document.getElementById("redeemRewardModal");
+  const redeemRewardTitle = document.getElementById("redeemRewardTitle");
+  const redeemRewardBody = document.getElementById("redeemRewardBody");
 
   // Shop view elements
   const shopAvailableBillsBadge = document.getElementById("shopAvailableBillsBadge");
@@ -780,6 +850,7 @@
 
     if (sectionName === "calendar") renderCalendar();
     if (sectionName === "charts") renderHabitCharts();
+    if (sectionName === "heatmap") renderHabitHeatmap();
     if (sectionName === "profile") renderProfileView();
     if (sectionName === "shop") renderShopView();
   }
@@ -848,8 +919,17 @@
   }
 
   /* ------------------------------------------------------------------------
-     Habit Completion & Streak Helpers
+     Habit Completion, Fractional Progress & Streak Helpers
      ------------------------------------------------------------------------ */
+  function getHabitProgressFraction(habit, iso) {
+    const val = Number(habit.logs?.[iso] || 0);
+    if (habit.type === "numeric") {
+      const target = Math.max(1, Number(habit.target || 1));
+      return Math.min(1, Math.max(0, val / target));
+    }
+    return val >= 1 ? 1 : 0;
+  }
+
   function isHabitCompletedOnDate(habit, iso) {
     const val = habit.logs?.[iso];
     if (habit.type === "numeric") {
@@ -909,7 +989,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Daily Progress Calculation
+     Daily Progress Calculation (Proportional Support for Numeric Items)
      ------------------------------------------------------------------------ */
   function getDayProgressMetrics(iso) {
     const validCatIds = new Set(state.categories.map((c) => c.id));
@@ -925,10 +1005,26 @@
     const doneDayTasks = dayTasksForDate.filter((t) => isTaskCompleted(t)).length;
     const doneReminders = remindersForDate.filter((r) => Boolean(r.completed)).length;
 
+    const habitProgressSum = habitsForDate.reduce(
+      (sum, h) => sum + getHabitProgressFraction(h, iso),
+      0
+    );
+    const taskProgressSum = dayTasksForDate.reduce(
+      (sum, t) => sum + getTaskProgressFraction(t),
+      0
+    );
+    const totalProgressUnits = habitProgressSum + taskProgressSum + doneReminders;
+
     const totalItems = habitsForDate.length + dayTasksForDate.length + remindersForDate.length;
     const completedItems = doneHabits + doneDayTasks + doneReminders;
     const remainingItems = Math.max(0, totalItems - completedItems);
-    const percent = totalItems === 0 ? 0 : Math.round((completedItems / totalItems) * 100);
+
+    const percent =
+      totalItems === 0
+        ? 0
+        : totalProgressUnits >= totalItems
+          ? 100
+          : Math.min(99, Math.round((totalProgressUnits / totalItems) * 100));
 
     return {
       percent,
@@ -951,7 +1047,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Finished Past-Day Bill Payouts & Wallet Helpers
+     Finished Past-Day Bill Payouts, Redeem Codes & Wallet Helpers
      ------------------------------------------------------------------------ */
   function collectPastCandidateDates(todayIso = getTodayIso()) {
     const dateSet = new Set();
@@ -994,6 +1090,12 @@
     if (!state.profile.awardedDates || typeof state.profile.awardedDates !== "object") {
       state.profile.awardedDates = {};
     }
+    if (!Array.isArray(state.profile.redeemedCodes)) {
+      state.profile.redeemedCodes = [];
+    }
+    if (!Array.isArray(state.profile.bonusBillGrants)) {
+      state.profile.bonusBillGrants = [];
+    }
 
     const todayIso = getTodayIso();
     const pastDates = collectPastCandidateDates(todayIso);
@@ -1030,17 +1132,132 @@
         }
       });
     });
+    const bonusGrants = Array.isArray(state.profile?.bonusBillGrants)
+      ? state.profile.bonusBillGrants
+      : [];
+    bonusGrants.forEach((billId) => {
+      if (Object.prototype.hasOwnProperty.call(counts, billId)) {
+        counts[billId] += 1;
+      }
+    });
     return counts;
   }
 
   function getTotalEarnedBills() {
-    return Object.values(getBillCountsByType()).reduce((sum, n) => sum + n, 0);
+    const dailyEarned = Object.values(state.profile?.awardedDates || {}).reduce(
+      (sum, entry) => sum + (Array.isArray(entry) ? entry.length : entry ? 1 : 0),
+      0
+    );
+    const bonusGrantsCount = Array.isArray(state.profile?.bonusBillGrants)
+      ? state.profile.bonusBillGrants.length
+      : 0;
+    const bonusEarned = Math.max(Number(state.profile?.bonusBills || 0), bonusGrantsCount);
+    return dailyEarned + bonusEarned;
   }
 
   function getAvailableBillsBalance() {
     const earned = getTotalEarnedBills();
     const spent = Math.max(0, Number(state.profile?.spentBills || 0));
     return Math.max(0, earned - spent);
+  }
+
+  function openRedeemRewardModal(entry) {
+    if (!redeemRewardModal || !redeemRewardBody) return;
+    if (redeemRewardTitle) {
+      redeemRewardTitle.textContent = entry.title || "Reward Claimed!";
+    }
+
+    redeemRewardBody.innerHTML = "";
+
+    const art = document.createElement("div");
+    art.className = "egg-reveal__art";
+
+    const img = document.createElement("img");
+    img.src = entry.billSrc || DAILY_BILLS_CATALOG[0].src;
+    img.alt = "Snoopy Reward Bills";
+    img.className = "egg-reveal__img";
+    img.addEventListener("error", () => {
+      img.remove();
+      const fb = document.createElement("span");
+      fb.className = "gacha-egg-card__emoji";
+      fb.textContent = "💵";
+      art.appendChild(fb);
+    });
+    art.appendChild(img);
+
+    const badge = document.createElement("span");
+    badge.className = "redeem-reward__badge";
+    badge.textContent = `+${entry.bills} ${entry.bills === 1 ? "Bill" : "Bills"}`;
+
+    const codePill = document.createElement("span");
+    codePill.className = "redeem-reward__code";
+    codePill.textContent = `Code: ${entry.code}`;
+
+    const noteEl = document.createElement("p");
+    noteEl.className = "egg-reveal__note";
+    noteEl.textContent =
+      entry.note || "Bonus bills have been added to your wallet and are ready to spend in the shop.";
+
+    redeemRewardBody.append(art, badge, codePill, noteEl);
+    redeemRewardModal.hidden = false;
+  }
+
+  function closeRedeemRewardModal() {
+    if (!redeemRewardModal) return;
+    redeemRewardModal.hidden = true;
+  }
+
+  function redeemGiftCode(rawInput) {
+    const normalized = normalizeRedeemCode(rawInput);
+    if (!normalized) {
+      showToast("Please enter a reward code.");
+      return;
+    }
+
+    const match = REDEEM_CODES_CATALOG.find(
+      (item) => normalizeRedeemCode(item.code) === normalized
+    );
+    if (!match) {
+      showToast("Invalid reward code. Please check and try again.");
+      return;
+    }
+
+    if (!Array.isArray(state.profile.redeemedCodes)) {
+      state.profile.redeemedCodes = [];
+    }
+    if (state.profile.redeemedCodes.includes(normalized)) {
+      showToast("This reward code has already been redeemed.");
+      return;
+    }
+
+    if (!Array.isArray(state.profile.bonusBillGrants)) {
+      state.profile.bonusBillGrants = [];
+    }
+
+    const startIdx = state.profile.bonusBillGrants.length;
+    for (let i = 0; i < match.bills; i++) {
+      const billObj = DAILY_BILLS_CATALOG[(startIdx + i) % DAILY_BILLS_CATALOG.length];
+      state.profile.bonusBillGrants.push(billObj.id);
+    }
+
+    state.profile.redeemedCodes.push(normalized);
+    state.profile.bonusBills = Number(state.profile.bonusBills || 0) + match.bills;
+
+    saveState();
+    renderProfileView();
+    if (!viewPanels.shop?.hidden) {
+      renderShopView();
+    } else if (shopAvailableBillsBadge) {
+      const avail = getAvailableBillsBalance();
+      shopAvailableBillsBadge.textContent = `${avail} ${avail === 1 ? "Bill" : "Bills"}`;
+    }
+
+    if (redeemCodeInput) {
+      redeemCodeInput.value = "";
+    }
+
+    openRedeemRewardModal(match);
+    showToast(`Code redeemed! +${match.bills} Bills added to your wallet.`);
   }
 
   function renderProfileView() {
@@ -1050,9 +1267,16 @@
     const billCounts = getBillCountsByType();
     const totalBills = getTotalEarnedBills();
     const availableBills = getAvailableBillsBalance();
+    const claimedCount = Array.isArray(state.profile?.redeemedCodes)
+      ? state.profile.redeemedCodes.length
+      : 0;
 
     if (totalBillsBadge) {
       totalBillsBadge.textContent = `${totalBills} ${totalBills === 1 ? "Bill" : "Bills"} (${availableBills} avail.)`;
+    }
+
+    if (redeemedCodesCountBadge) {
+      redeemedCodesCountBadge.textContent = `${claimedCount} Claimed`;
     }
 
     if (billsCollectionGrid) {
@@ -1561,11 +1785,22 @@
         const catHabits = habitsForDate.filter((h) => h.category === cat.id);
         const catDayTasks = dayTasksForDate.filter((t) => t.category === cat.id);
 
-        const catDoneHabits = catHabits.filter((h) => isHabitCompletedOnDate(h, iso)).length;
-        const catDoneTasks = catDayTasks.filter((t) => isTaskCompleted(t)).length;
+        const catHabitProgress = catHabits.reduce(
+          (sum, h) => sum + getHabitProgressFraction(h, iso),
+          0
+        );
+        const catTaskProgress = catDayTasks.reduce(
+          (sum, t) => sum + getTaskProgressFraction(t),
+          0
+        );
         const catTotal = catHabits.length + catDayTasks.length;
-        const catDone = catDoneHabits + catDoneTasks;
-        const catPct = catTotal === 0 ? 0 : Math.round((catDone / catTotal) * 100);
+        const catProgressSum = catHabitProgress + catTaskProgress;
+        const catPct =
+          catTotal === 0
+            ? 0
+            : catProgressSum >= catTotal
+              ? 100
+              : Math.min(99, Math.round((catProgressSum / catTotal) * 100));
 
         const card = document.createElement("article");
         card.className = "category-card";
@@ -2299,8 +2534,15 @@
     if (!chartTooltip) return;
     chartTooltip.textContent = labelText;
     chartTooltip.hidden = false;
-    const x = Math.min(window.innerWidth - 180, evt.clientX + 12);
-    const y = Math.max(12, evt.clientY - 36);
+    let baseX = evt.clientX;
+    let baseY = evt.clientY;
+    if (!baseX && !baseY && evt.target?.getBoundingClientRect) {
+      const rect = evt.target.getBoundingClientRect();
+      baseX = rect.left + rect.width / 2;
+      baseY = rect.top;
+    }
+    const x = Math.min(window.innerWidth - 200, Math.max(12, baseX + 12));
+    const y = Math.max(12, baseY - 36);
     chartTooltip.style.insetInlineStart = `${x}px`;
     chartTooltip.style.insetBlockStart = `${y}px`;
   }
@@ -2345,7 +2587,16 @@
       const eligibleHabits = state.habits.filter((h) => isHabitScheduledOnDate(h, iso));
       const denom = eligibleHabits.length;
       const doneCount = eligibleHabits.filter((h) => isHabitCompletedOnDate(h, iso)).length;
-      const pct = denom === 0 ? 0 : Math.round((doneCount / denom) * 100);
+      const progressSum = eligibleHabits.reduce(
+        (sum, h) => sum + getHabitProgressFraction(h, iso),
+        0
+      );
+      const pct =
+        denom === 0
+          ? 0
+          : progressSum >= denom
+            ? 100
+            : Math.min(99, Math.round((progressSum / denom) * 100));
       dailySeries.push({ iso, doneCount, totalHabits: denom, pct });
     }
 
@@ -2665,6 +2916,207 @@
       plotDiv.appendChild(svg);
       card.append(metaDiv, plotDiv);
       habitChartsContainer.appendChild(card);
+    });
+
+    applyStickerSlotsToDom();
+  }
+
+  /* ------------------------------------------------------------------------
+     Render Habit Heatmap Tab (Pastel Contribution Squares + Hatched Off-Days)
+     ------------------------------------------------------------------------ */
+  function syncHeatmapRangeButtons() {
+    const activeRange = Number(state.heatmapRange) || 90;
+    heatmapRangeBtns.forEach((btn) => {
+      const isActive = Number(btn.dataset.heatmapRange) === activeRange;
+      btn.classList.toggle("is-active", isActive);
+      btn.setAttribute("aria-pressed", String(isActive));
+    });
+  }
+
+  function renderHabitHeatmap() {
+    if (!habitHeatmapContainer) return;
+    hideTooltip();
+    syncHeatmapRangeButtons();
+    habitHeatmapContainer.innerHTML = "";
+
+    if (state.habits.length === 0) {
+      habitHeatmapContainer.innerHTML = `
+        <div class="empty-state">
+          <h2 class="empty-state__title">No ongoing habits yet</h2>
+          <p class="empty-state__desc">Add recurring habits in the Daily tab to see your pastel completion grid here.</p>
+        </div>
+      `;
+      applyStickerSlotsToDom();
+      return;
+    }
+
+    const todayIso = getTodayIso();
+    const days = Number(state.heatmapRange) || 90;
+    const startIso = addDaysIso(todayIso, -(days - 1));
+    const startOffset = (parseIsoDate(startIso).getDay() + 6) % 7; // Mon = 0 .. Sun = 6
+    const totalSlots = startOffset + days;
+    const totalColumns = Math.ceil(totalSlots / 7);
+
+    state.habits.forEach((habit, habitIdx) => {
+      const palette = HEATMAP_PASTEL_PALETTE[habitIdx % HEATMAP_PASTEL_PALETTE.length];
+      const rate = getHabitConsistencyRate(habit, days);
+
+      let scheduledDaysCount = 0;
+      let completedDaysCount = 0;
+      for (let i = 0; i < days; i++) {
+        const iso = addDaysIso(startIso, i);
+        if (!isHabitScheduledOnDate(habit, iso)) continue;
+        scheduledDaysCount += 1;
+        if (isHabitCompletedOnDate(habit, iso)) completedDaysCount += 1;
+      }
+
+      const card = document.createElement("article");
+      card.className = "heatmap-card";
+      card.style.setProperty("--heatmap-color", palette.color);
+      card.style.setProperty("--heatmap-border", palette.border);
+
+      const header = document.createElement("div");
+      header.className = "heatmap-card__header";
+
+      const titleGroup = document.createElement("div");
+      titleGroup.className = "heatmap-card__title-group";
+
+      const swatch = document.createElement("span");
+      swatch.className = "heatmap-card__swatch";
+      swatch.setAttribute("aria-hidden", "true");
+
+      const nameEl = document.createElement("h2");
+      nameEl.className = "heatmap-card__name";
+      nameEl.textContent = habit.name;
+
+      titleGroup.append(swatch, nameEl);
+
+      const statsDiv = document.createElement("div");
+      statsDiv.className = "heatmap-card__stats";
+      statsDiv.innerHTML = `
+        <span class="habit-streak">${habit.streak}d streak</span>
+        <span class="habit-value-pill">${rate}% (${days}D)</span>
+        <span class="habit-value-pill">${completedDaysCount}/${scheduledDaysCount} done</span>
+      `;
+
+      header.append(titleGroup, statsDiv);
+
+      const scrollWrap = document.createElement("div");
+      scrollWrap.className = "heatmap-card__scroll";
+
+      const board = document.createElement("div");
+      board.className = "heatmap-board";
+
+      // Month labels row aligned with each week column
+      const monthsRow = document.createElement("div");
+      monthsRow.className = "heatmap-months";
+      monthsRow.setAttribute("aria-hidden", "true");
+
+      let lastLabeledMonth = "";
+      let lastLabelCol = -3;
+
+      for (let col = 0; col < totalColumns; col++) {
+        const colSpan = document.createElement("span");
+        colSpan.className = "heatmap-month-label";
+
+        let labelMonth = "";
+        for (let row = 0; row < 7; row++) {
+          const slotIdx = col * 7 + row;
+          const dayIdx = slotIdx - startOffset;
+          if (dayIdx < 0 || dayIdx >= days) continue;
+          const iso = addDaysIso(startIso, dayIdx);
+          const dayOfMonth = parseIsoDate(iso).getDate();
+          const mLabel = formatShortMonth(iso);
+          if (col === 0 && !labelMonth) {
+            labelMonth = mLabel;
+          } else if (dayOfMonth === 1) {
+            labelMonth = mLabel;
+            break;
+          }
+        }
+
+        if (labelMonth && labelMonth !== lastLabeledMonth && col - lastLabelCol >= 2) {
+          colSpan.textContent = labelMonth;
+          lastLabeledMonth = labelMonth;
+          lastLabelCol = col;
+        }
+        monthsRow.appendChild(colSpan);
+      }
+
+      // 7-row (Mon..Sun) contribution squares grid
+      const grid = document.createElement("div");
+      grid.className = "heatmap-grid";
+      grid.setAttribute("role", "grid");
+      grid.setAttribute("aria-label", `${habit.name} completion grid over last ${days} days`);
+
+      for (let p = 0; p < startOffset; p++) {
+        const pad = document.createElement("span");
+        pad.className = "heatmap-cell heatmap-cell--pad";
+        pad.setAttribute("aria-hidden", "true");
+        grid.appendChild(pad);
+      }
+
+      for (let i = 0; i < days; i++) {
+        const iso = addDaysIso(startIso, i);
+        const scheduled = isHabitScheduledOnDate(habit, iso);
+        const rawVal = Number(habit.logs?.[iso] ?? 0);
+        const progress = scheduled ? getHabitProgressFraction(habit, iso) : 0;
+        const isToday = iso === todayIso;
+
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "heatmap-cell";
+
+        let detailText = "";
+
+        if (!scheduled) {
+          cell.classList.add("heatmap-cell--off");
+          detailText = `${formatShortMonthDay(iso)} • ${habit.name}: Not scheduled`;
+        } else if (progress > 0) {
+          cell.classList.add("heatmap-cell--done");
+          const intensity =
+            habit.type === "numeric" && progress < 1
+              ? Number((0.32 + progress * 0.58).toFixed(2))
+              : 1;
+          cell.style.setProperty("--cell-level", String(intensity));
+
+          if (habit.type === "numeric") {
+            const pctLabel = Math.round(progress * 100);
+            const stateWord = progress >= 1 ? "Done ✓" : "Partial";
+            detailText = `${formatShortMonthDay(iso)} • ${habit.name}: ${rawVal}/${habit.target} ${habit.unit || ""} (${pctLabel}% • ${stateWord})`.trim();
+          } else {
+            detailText = `${formatShortMonthDay(iso)} • ${habit.name}: Done ✓`;
+          }
+        } else {
+          cell.classList.add("heatmap-cell--missed");
+          if (habit.type === "numeric") {
+            detailText = `${formatShortMonthDay(iso)} • ${habit.name}: 0/${habit.target} ${habit.unit || ""} (Missed)`.trim();
+          } else {
+            detailText = `${formatShortMonthDay(iso)} • ${habit.name}: Missed`;
+          }
+        }
+
+        if (isToday) {
+          cell.classList.add("heatmap-cell--today");
+        }
+
+        cell.setAttribute("aria-label", detailText);
+        cell.addEventListener("mouseenter", (e) => showTooltip(e, detailText));
+        cell.addEventListener("mousemove", (e) => showTooltip(e, detailText));
+        cell.addEventListener("mouseleave", hideTooltip);
+        cell.addEventListener("focus", (e) => showTooltip(e, detailText));
+        cell.addEventListener("blur", hideTooltip);
+
+        grid.appendChild(cell);
+      }
+
+      board.append(monthsRow, grid);
+      scrollWrap.appendChild(board);
+      card.append(header, scrollWrap);
+      habitHeatmapContainer.appendChild(card);
+
+      // Keep the most recent days (including today) scrolled into view on narrow screens
+      scrollWrap.scrollLeft = scrollWrap.scrollWidth;
     });
 
     applyStickerSlotsToDom();
@@ -3179,6 +3631,17 @@
   /* ------------------------------------------------------------------------
      Event Listeners for Controls & Navigation
      ------------------------------------------------------------------------ */
+  redeemCodeForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    redeemGiftCode(redeemCodeInput?.value || "");
+  });
+
+  document.getElementById("closeRedeemModalBtn")?.addEventListener("click", closeRedeemRewardModal);
+  document.getElementById("confirmRedeemModalBtn")?.addEventListener("click", closeRedeemRewardModal);
+  redeemRewardModal?.addEventListener("click", (e) => {
+    if (e.target === redeemRewardModal) closeRedeemRewardModal();
+  });
+
   document.getElementById("closeEggModalBtn")?.addEventListener("click", closeEggRevealModal);
   document.getElementById("confirmEggModalBtn")?.addEventListener("click", closeEggRevealModal);
   eggOpenModal?.addEventListener("click", (e) => {
@@ -3236,6 +3699,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (eggOpenModal && !eggOpenModal.hidden) closeEggRevealModal();
+      if (redeemRewardModal && !redeemRewardModal.hidden) closeRedeemRewardModal();
       if (taskModal && !taskModal.hidden) closeTaskModal();
       if (habitModal && !habitModal.hidden) closeHabitModal();
       if (categoryModal && !categoryModal.hidden) closeCategoryModal();
@@ -3325,6 +3789,15 @@
     });
   });
 
+  heatmapRangeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.heatmapRange = Number(btn.dataset.heatmapRange) || 90;
+      syncHeatmapRangeButtons();
+      saveState();
+      renderHabitHeatmap();
+    });
+  });
+
   habitChartSelect?.addEventListener("change", () => {
     state.selectedChartHabit = habitChartSelect.value;
     saveState();
@@ -3351,6 +3824,7 @@
     renderDailyView();
     if (!viewPanels.calendar?.hidden) renderCalendar();
     if (!viewPanels.charts?.hidden) renderHabitCharts();
+    if (!viewPanels.heatmap?.hidden) renderHabitHeatmap();
     if (!viewPanels.profile?.hidden) renderProfileView();
     if (!viewPanels.shop?.hidden) renderShopView();
   }

@@ -68,6 +68,17 @@
         </button>
         <button
           class="section-tab"
+          id="tabHeatmap"
+          data-section="heatmap"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="viewHeatmap"
+        >
+          Heatmap
+        </button>
+        <button
+          class="section-tab"
           id="tabProfile"
           data-section="profile"
           type="button"
@@ -394,7 +405,46 @@
     </section>
 
     <!-- =====================================================================
-         VIEW 4: FANTASY SNOOPY PROFILE & REWARD COLLECTION TAB
+         VIEW 4: HABIT HEATMAP GRID VIEW (PASTEL CONTRIBUTION SQUARES)
+         ===================================================================== -->
+    <section class="view-panel" id="viewHeatmap" role="tabpanel" aria-labelledby="tabHeatmap" hidden>
+      <div class="panel-card">
+        <div class="charts-toolbar">
+          <div>
+            <h1 class="charts-title">Habit Heatmap</h1>
+            <p class="charts-subtitle">Pastel daily completion squares for every recurring habit</p>
+          </div>
+
+          <div class="charts-toolbar__actions">
+            <div class="heatmap-legend" aria-label="Heatmap cell legend">
+              <span class="heatmap-legend__item">
+                <span class="heatmap-cell heatmap-cell--sample-done" aria-hidden="true"></span>
+                <span>Done / Partial</span>
+              </span>
+              <span class="heatmap-legend__item">
+                <span class="heatmap-cell heatmap-cell--missed" aria-hidden="true"></span>
+                <span>Missed</span>
+              </span>
+              <span class="heatmap-legend__item">
+                <span class="heatmap-cell heatmap-cell--off" aria-hidden="true"></span>
+                <span>Not scheduled</span>
+              </span>
+            </div>
+
+            <div class="range-switcher" role="group" aria-label="Heatmap time range">
+              <button class="range-btn heatmap-range-btn" data-heatmap-range="30" type="button" aria-pressed="false">30D</button>
+              <button class="range-btn heatmap-range-btn is-active" data-heatmap-range="90" type="button" aria-pressed="true">90D</button>
+              <button class="range-btn heatmap-range-btn" data-heatmap-range="180" type="button" aria-pressed="false">180D</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="heatmap-list" id="habitHeatmapContainer"></div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 5: FANTASY SNOOPY PROFILE & REWARD COLLECTION TAB
          ===================================================================== -->
     <section class="view-panel" id="viewProfile" role="tabpanel" aria-labelledby="tabProfile" hidden>
       <!-- Snoopy Travel License Card Image Inside Striped Card -->
@@ -423,6 +473,34 @@
         <div class="bills-grid" id="billsCollectionGrid"></div>
       </article>
 
+      <!-- Redeem Gift Code Box -->
+      <article class="panel-card redeem-code-card" aria-label="Redeem reward code">
+        <div class="panel-card__header">
+          <div>
+            <h2 class="panel-card__title">Redeem Code</h2>
+            <p class="calendar-month-subtitle">
+              Enter a secret reward code to claim bonus Snoopy bills for the shop
+            </p>
+          </div>
+          <span class="habit-streak tabular-nums" id="redeemedCodesCountBadge">0 Claimed</span>
+        </div>
+
+        <form class="redeem-code-form" id="redeemCodeForm">
+          <label class="sr-only" for="redeemCodeInput">Reward code</label>
+          <input
+            class="input redeem-code-form__input"
+            id="redeemCodeInput"
+            type="text"
+            autocomplete="off"
+            placeholder="Enter reward code..."
+            required
+          />
+          <button class="btn btn--primary redeem-code-form__btn" id="redeemCodeBtn" type="submit">
+            Redeem
+          </button>
+        </form>
+      </article>
+
       <!-- Fixed Profile Vinyl GIF Widget -->
       <article class="profile-vinyl-card" aria-label="Vinyl player GIF">
         <button
@@ -443,7 +521,7 @@
     </section>
 
     <!-- =====================================================================
-         VIEW 5: SNOOPY GACHA EGG SHOP, SLOT CUSTOMIZER & ARCHIVE TAB
+         VIEW 6: SNOOPY GACHA EGG SHOP, SLOT CUSTOMIZER & ARCHIVE TAB
          ===================================================================== -->
     <section class="view-panel" id="viewShop" role="tabpanel" aria-labelledby="tabShop" hidden>
       <!-- Gacha Eggs Storefront -->
@@ -525,6 +603,24 @@
 
       <div class="modal-dialog__footer">
         <button class="btn btn--primary" id="confirmEggModalBtn" type="button">Awesome!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: REDEEM CODE REWARD CLAIMED (GACHA STYLE)
+       ===================================================================== -->
+  <div class="modal-backdrop" id="redeemRewardModal" hidden>
+    <div class="modal-dialog egg-reveal-dialog" role="dialog" aria-modal="true" aria-labelledby="redeemRewardTitle">
+      <div class="panel-card__header">
+        <h2 class="panel-card__title" id="redeemRewardTitle">Reward Claimed!</h2>
+        <button class="icon-btn" id="closeRedeemModalBtn" type="button" aria-label="Close reward modal">×</button>
+      </div>
+
+      <div class="egg-reveal__body" id="redeemRewardBody"></div>
+
+      <div class="modal-dialog__footer">
+        <button class="btn btn--primary" id="confirmRedeemModalBtn" type="button">Claim!</button>
       </div>
     </div>
   </div>
